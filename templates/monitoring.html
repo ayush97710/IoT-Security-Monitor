@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Network Monitoring — SentinelIoT{% endblock %}
+{% block page_title %}Network Monitoring, Real Probes &amp; Simulator{% endblock %}
+{% block page_subtitle %}Monitor real physical LAN/IoT devices or run the virtual simulator with Pandas/NumPy analytics{% endblock %}
+
+{% block topbar_actions %}
+  <select id="mon-sim-mode" aria-label="Simulation Mode">
+    <option value="NORMAL" {% if sim_status.mode == 'NORMAL' %}selected{% endif %}>Normal Mode</option>
+    <option value="SUSPICIOUS" {% if sim_status.mode == 'SUSPICIOUS' %}selected{% endif %}>Suspicious Mode</option>
+  </select>
+  <button type="button" class="btn btn-success btn-sm" id="mon-sim-start">Start Simulator</button>
+  <button type="button" class="btn btn-secondary btn-sm" id="mon-sim-stop">Stop Simulator</button>
+  <button type="button" class="btn btn-outline-blue btn-sm" id="mon-sim-step">Run Single Tick</button>
+  <button type="button" class="btn btn-warning btn-sm" id="mon-sim-burst">Inject Anomaly Burst</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Real IoT Device Monitor &amp; Live Hardware Ingestion</div>
+      <div class="card-subtitle">Monitor real physical devices on your Wi-Fi/LAN (ICMP ping, TCP port scan, Windows netstat) or stream hardware telemetry via HTTP</div>
+    </div>
+    <span class="badge {% if real_status.running %}badge-online{% else %}badge-info{% endif %}" id="mon-real-state">
+      {% if real_status.running %}Real Monitor Running{% else %}Real Monitor Stopped{% endif %} ({{ real_status.real_device_count }} real device(s))
+    </span>
+  </div>
+  <div class="card-body">
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-success btn-sm" id="mon-real-start">Start Real Monitor</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mon-real-stop">Stop Real Monitor</button>
+        <button type="button" class="btn btn-outline-blue btn-sm" id="mon-real-step">Probe Real Devices Now</button>
+        <a href="{{ url_for('devices_page') }}" class="btn btn-primary btn-sm">Discover Real LAN Devices</a>
+      </div>
+      <div class="mono" style="font-size: 12.5px; color: var(--accent-blue);">
+        Ingest Webhook: http://{{ real_status.local_ip }}:5000/api/ingest
+      </div>
+    </div>
+    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; font-size: 12px; color: var(--text-secondary);">
+      <div style="margin-bottom: 6px; color: var(--text-primary); font-weight: 600;">Connect a real ESP32 / Raspberry Pi / Python script on the same Wi-Fi (POST JSON to <span class="mono">/api/ingest</span>):</div>
+      <pre class="mono" style="white-space: pre-wrap; color: #7dd3fc; margin: 0;">curl -X POST http://{{ real_status.local_ip }}:5000/api/ingest -H "Content-Type: application/json" -d "{\"device_id\":\"ESP32-LAB-01\",\"device_name\":\"My ESP32 Sensor\",\"device_type\":\"Environmental Sensor\",\"connection_type\":\"HTTP\",\"activity_status\":\"NORMAL\",\"event_description\":\"Temp 26.5C\",\"packet_count\":4,\"bytes_transferred\":240}"</pre>
+    </div>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4">
+  <div class="kpi-card accent-blue">
+    <div class="kpi-label">Events (Last 60m)</div>
+    <div class="kpi-value" id="mon-total-events">{{ analytics.total_recent_events }}</div>
+    <div class="kpi-meta">Simulated traffic packets</div>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-label">Anomalous Traffic %</div>
+    <div class="kpi-value" id="mon-anomalous-pct">{{ analytics.anomalous_rate_pct }}%</div>
+    <div class="kpi-meta">Suspicious / failed share</div>
+  </div>
+  <div class="kpi-card accent-green">
+    <div class="kpi-label">Mean Payload Size</div>
+    <div class="kpi-value" id="mon-avg-bytes">{{ analytics.avg_bytes_per_event }} B</div>
+    <div class="kpi-meta">NumPy mean across logs</div>
+  </div>
+  <div class="kpi-card accent-orange">
+    <div class="kpi-label">95th Percentile Payload</div>
+    <div class="kpi-value" id="mon-p95-bytes">{{ analytics.p95_bytes }} B</div>
+    <div class="kpi-meta">Traffic burst baseline</div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Top Active Virtual Devices (60m Window)</div>
+        <div class="card-subtitle">Aggregated via Pandas DataFrame grouping</div>
+      </div>
+      <span class="badge badge-simulated" id="mon-sim-state">
+        {% if sim_status.running %}Running ({{ sim_status.mode }}){% else %}Stopped ({{ sim_status.mode }}){% endif %}
+      </span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Device</th>
+            <th>Events</th>
+            <th>Packets</th>
+            <th>Total Bytes</th>
+            <th>Anomalies</th>
+          </tr>
+        </thead>
+        <tbody id="mon-top-devices"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Protocol Distribution</div>
+        <div class="card-subtitle">
+          {% if monitoring_scope == 'REAL_ONLY' %}
+            Real device ICMP, HTTP, TCP, ARP, MQTT traffic
+          {% elif monitoring_scope == 'VIRTUAL_ONLY' %}
+            Simulated MQTT, HTTPS, TCP, SSH, CoAP traffic
+          {% else %}
+            Hybrid (Real + Simulated) protocol traffic
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-box-sm">
+        <canvas id="protocolChart"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Live Network Event Stream</div>
+      <div class="card-subtitle">Latest 15 timestamped events generated across virtual IoT nodes</div>
+    </div>
+    <a href="{{ url_for('logs_page') }}" class="btn btn-outline-blue btn-sm">Open Full Log Explorer</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Device ID</th>
+          <th>IP Address</th>
+          <th>Protocol</th>
+          <th>Status</th>
+          <th>Packets / Bytes</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody id="mon-live-logs"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INITIAL_MONITORING = {
+    analytics: {{ analytics | tojson }},
+    recent_logs: {{ recent_logs | tojson }},
+    simulator: {{ sim_status | tojson }},
+    real_monitor: {{ real_status | tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/monitoring.js') }}"></script>
+{% endblock %}

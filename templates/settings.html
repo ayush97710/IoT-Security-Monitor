@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Settings & About — SentinelIoT{% endblock %}
+{% block page_title %}Settings &amp; Project Overview{% endblock %}
+{% block page_subtitle %}Configure anomaly detection rules, simulator timing, and demo environment controls{% endblock %}
+
+{% block content %}
+<section class="grid-equal">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Detection Engine &amp; Simulator Settings</div>
+        <div class="card-subtitle">Persisted in SQLite <span class="mono">system_settings</span></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <form id="settings-form" novalidate>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="set-freq">High Connection Frequency Threshold (/min)</label>
+            <input type="number" step="0.5" min="2" max="500" id="set-freq" value="{{ settings.freq_threshold_per_min }}" required />
+          </div>
+          <div class="form-group">
+            <label for="set-failed">Failed Connection Attempts Threshold</label>
+            <input type="number" step="1" min="2" max="100" id="set-failed" value="{{ settings.failed_attempts_threshold }}" required />
+          </div>
+          <div class="form-group">
+            <label for="set-spike">Traffic Spike Multiplier (x baseline mean)</label>
+            <input type="number" step="0.1" min="1.2" max="20" id="set-spike" value="{{ settings.spike_multiplier }}" required />
+          </div>
+          <div class="form-group">
+            <label for="set-flap">Online/Offline Flapping Transitions</label>
+            <input type="number" step="1" min="2" max="50" id="set-flap" value="{{ settings.flapping_threshold }}" required />
+          </div>
+          <div class="form-group">
+            <label for="set-interval">Simulator Tick Interval (seconds)</label>
+            <input type="number" step="0.5" min="1" max="30" id="set-interval" value="{{ settings.simulation_interval_sec }}" required />
+          </div>
+          <div class="form-group">
+            <label for="set-auto-discover">Auto-Discover New Real Wi-Fi Devices</label>
+            <select id="set-auto-discover">
+              <option value="true" {% if settings.auto_discover_lan != 'false' %}selected{% endif %}>Enabled (Auto-add &amp; monitor)</option>
+              <option value="false" {% if settings.auto_discover_lan == 'false' %}selected{% endif %}>Disabled (Manual scan only)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-error" id="settings-error" style="display:none;"></div>
+        <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="submit" class="btn">Save Settings</button>
+          <button type="button" class="btn btn-danger" id="btn-reset-demo">Reset Demo Dataset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">About This Project</div>
+        <div class="card-subtitle">IoT Device Security and Network Monitoring System</div>
+      </div>
+      <span class="badge badge-simulated">Software Simulation</span>
+    </div>
+    <div class="card-body" style="display: flex; flex-direction: column; gap: 12px; color: var(--text-secondary);">
+      <p>
+        This software-based cybersecurity platform monitors virtual IoT devices connected to a simulated test network without requiring physical hardware.
+      </p>
+      <p>
+        <strong style="color: var(--text-primary);">Technology Stack:</strong> Python Flask backend, SQLite relational database (<span class="mono">devices</span>, <span class="mono">network_logs</span>, <span class="mono">security_alerts</span>, <span class="mono">device_metrics</span>), Pandas &amp; NumPy statistical anomaly analysis, and Chart.js visualizations.
+      </p>
+      <p>
+        <strong style="color: var(--text-primary);">Detection Rules Implemented:</strong>
+      </p>
+      <ul style="padding-left: 18px; display: flex; flex-direction: column; gap: 6px;">
+        <li>Unusually high connection frequency per minute (<span class="mono">HIGH / CRITICAL</span>)</li>
+        <li>Repeated failed authentication / connection retries (<span class="mono">MEDIUM / HIGH</span>)</li>
+        <li>Unexpected ONLINE/OFFLINE status flapping (<span class="mono">MEDIUM / HIGH</span>)</li>
+        <li>Sudden network payload spikes via NumPy baseline mean &amp; standard deviation (<span class="mono">MEDIUM / HIGH</span>)</li>
+        <li>Repeated suspicious events from a single virtual device (<span class="mono">HIGH / CRITICAL</span>)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+{% endblock %}

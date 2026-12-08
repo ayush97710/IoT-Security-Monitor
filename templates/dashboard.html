@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SentinelIoT{% endblock %}
+{% block page_title %}SentinelIoT Security Dashboard{% endblock %}
+{% block page_subtitle %}Real-time IoT telemetry, anomaly scoring, and alert monitoring{% endblock %}
+
+{% block topbar_actions %}
+  {% if monitoring_scope in ('REAL_ONLY', 'ALL') %}
+    <button type="button" class="btn btn-success btn-sm" id="btn-real-start">Start Real Monitor</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="btn-real-stop">Stop Real Monitor</button>
+    <button type="button" class="btn btn-outline-blue btn-sm" id="btn-real-step">Probe Real Devices</button>
+  {% endif %}
+  {% if monitoring_scope in ('VIRTUAL_ONLY', 'ALL') %}
+    <select id="dash-sim-mode" aria-label="Simulation Mode">
+      <option value="NORMAL" {% if sim_status.mode == 'NORMAL' %}selected{% endif %}>Normal Mode</option>
+      <option value="SUSPICIOUS" {% if sim_status.mode == 'SUSPICIOUS' %}selected{% endif %}>Suspicious Mode</option>
+    </select>
+    <button type="button" class="btn btn-success btn-sm" id="btn-sim-start">Start Simulator</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="btn-sim-stop">Stop Simulator</button>
+    <button type="button" class="btn btn-warning btn-sm" id="btn-sim-burst">Simulate Attack Burst</button>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+  <div class="kpi-card accent-blue">
+    <div class="kpi-label">Total Registered Devices</div>
+    <div class="kpi-value" id="kpi-total-devices">{{ summary.kpis.total_devices }}</div>
+    <div class="kpi-meta">Registered inventory</div>
+  </div>
+  <div class="kpi-card accent-green">
+    <div class="kpi-label">Online Devices</div>
+    <div class="kpi-value" id="kpi-online-devices">{{ summary.kpis.online_devices }}</div>
+    <div class="kpi-meta">Active telemetry</div>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-label">Offline Devices</div>
+    <div class="kpi-value" id="kpi-offline-devices">{{ summary.kpis.offline_devices }}</div>
+    <div class="kpi-meta">Disconnected / standby</div>
+  </div>
+  <div class="kpi-card accent-orange">
+    <div class="kpi-label">Suspicious Devices</div>
+    <div class="kpi-value" id="kpi-suspicious-devices">{{ summary.kpis.suspicious_devices }}</div>
+    <div class="kpi-meta">Warning or anomalous</div>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-label">Total Security Alerts</div>
+    <div class="kpi-value" id="kpi-total-alerts">{{ summary.kpis.total_alerts }}</div>
+    <div class="kpi-meta"><span id="kpi-open-alerts">{{ summary.kpis.open_alerts }}</span> open</div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Network Activity Timeline</div>
+        <div class="card-subtitle">
+          {% if monitoring_scope == 'REAL_ONLY' %}
+            Real physical/LAN device traffic vs anomalies (System Local Time)
+          {% elif monitoring_scope == 'VIRTUAL_ONLY' %}
+            Simulated virtual device traffic vs anomalies (System Local Time)
+          {% else %}
+            Hybrid (Real + Virtual) traffic vs anomalies (System Local Time)
+          {% endif %}
+        </div>
+      </div>
+      <span class="badge badge-online" id="dash-last-updated">Live Real-Time (SSE)</span>
+    </div>
+    <div class="card-body">
+      <div class="chart-box">
+        <canvas id="networkActivityChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Alert Severity Breakdown</div>
+        <div class="card-subtitle">
+          {% if monitoring_scope == 'REAL_ONLY' %}
+            Real device alerts by severity
+          {% elif monitoring_scope == 'VIRTUAL_ONLY' %}
+            Virtual simulator alerts by severity
+          {% else %}
+            All Hybrid alerts by severity
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-box">
+        <canvas id="severityChart"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="grid-equal">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Recent Security Events</div>
+        <div class="card-subtitle">Latest rule-based detections across virtual devices</div>
+      </div>
+      <a href="{{ url_for('alerts_page') }}" class="btn btn-outline-blue btn-sm">View All Alerts</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Device</th>
+            <th>Alert Type</th>
+            <th>Severity</th>
+            <th>Status</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="dash-recent-alerts"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Device Status Overview</div>
+        <div class="card-subtitle">Live virtual device health and connection rate</div>
+      </div>
+      <a href="{{ url_for('devices_page') }}" class="btn btn-outline-blue btn-sm">Manage Devices</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Device</th>
+            <th>IP Address</th>
+            <th>Status</th>
+            <th>Security</th>
+            <th>Freq / min</th>
+          </tr>
+        </thead>
+        <tbody id="dash-device-overview"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INITIAL_DASHBOARD = {{ summary | tojson }};
+  window.INITIAL_SIMULATOR = {{ sim_status | tojson }};
+  window.INITIAL_REAL_MONITOR = {{ real_status | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js', v='20261209c') }}"></script>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Security Alerts — SentinelIoT{% endblock %}
+{% block page_title %}Security Alerts &amp; Incident Queue{% endblock %}
+{% block page_subtitle %}Automated rule-based alerts, severity triage, and resolution history{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-success btn-sm" id="btn-resolve-all-alerts">Resolve All Open Alerts</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Security Alert History</div>
+      <div class="card-subtitle">Automatically triggered by the anomaly detection engine</div>
+    </div>
+    <span class="badge badge-info" id="alerts-count-badge">{{ alerts | length }} alert(s)</span>
+  </div>
+  <div class="card-body">
+    <div class="toolbar">
+      <input type="text" id="filter-alert-search" placeholder="Search device ID, name, type, description..." style="min-width: 240px;" />
+      <select id="filter-alert-status">
+        <option value="">All Statuses</option>
+        <option value="OPEN">OPEN</option>
+        <option value="RESOLVED">RESOLVED</option>
+      </select>
+      <select id="filter-alert-severity">
+        <option value="">All Severities</option>
+        <option value="CRITICAL">CRITICAL</option>
+        <option value="HIGH">HIGH</option>
+        <option value="MEDIUM">MEDIUM</option>
+        <option value="LOW">LOW</option>
+      </select>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-alerts">Refresh</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Device</th>
+            <th>Alert Type</th>
+            <th>Severity</th>
+            <th>Description</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Resolved</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="alerts-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INITIAL_ALERTS = {{ alerts | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/alerts.js') }}"></script>
+{% endblock %}

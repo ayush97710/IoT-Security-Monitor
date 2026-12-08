@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Not Found — SentinelIoT{% endblock %}
+{% block page_title %}Resource Not Found{% endblock %}
+{% block page_subtitle %}The requested page or virtual device could not be located{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-body" style="text-align: center; padding: 48px 20px;">
+    <h2 style="margin-bottom: 10px; color: #f8fafc;">404 — Not Found</h2>
+    <p style="color: var(--text-secondary); margin-bottom: 20px;">{{ message or "The requested resource does not exist." }}</p>
+    <a href="{{ url_for('dashboard_page') }}" class="btn">Return to Dashboard</a>
+  </div>
+</div>
+{% endblock %}

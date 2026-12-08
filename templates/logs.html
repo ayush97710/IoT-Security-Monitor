@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Network Logs — SentinelIoT{% endblock %}
+{% block page_title %}Network Activity Logs{% endblock %}
+{% block page_subtitle %}Searchable, filterable, and paginated connection telemetry across virtual devices{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Connection &amp; Telemetry Log Explorer</div>
+      <div class="card-subtitle">All records are tagged as simulated virtual IoT telemetry</div>
+    </div>
+    <span class="badge badge-info" id="logs-total-badge">{{ logs_data.total }} record(s)</span>
+  </div>
+  <div class="card-body">
+    <div class="toolbar">
+      <input type="text" id="filter-log-search" placeholder="Search IP, device ID, protocol, description..." style="min-width: 240px;" />
+      <select id="filter-log-device">
+        <option value="">All Devices</option>
+        {% for d in devices %}
+          <option value="{{ d.device_id }}">{{ d.device_id }} — {{ d.device_name }}</option>
+        {% endfor %}
+      </select>
+      <select id="filter-log-protocol">
+        <option value="">All Protocols</option>
+        <option value="MQTT">MQTT</option>
+        <option value="HTTPS">HTTPS</option>
+        <option value="HTTP">HTTP</option>
+        <option value="TCP">TCP</option>
+        <option value="SSH">SSH</option>
+        <option value="TLS">TLS</option>
+        <option value="CoAP">CoAP</option>
+        <option value="DNS">DNS</option>
+        <option value="SYSTEM">SYSTEM</option>
+      </select>
+      <select id="filter-log-status">
+        <option value="">All Activity Statuses</option>
+        <option value="NORMAL">NORMAL</option>
+        <option value="WARNING">WARNING</option>
+        <option value="SUSPICIOUS">SUSPICIOUS</option>
+        <option value="FAILED">FAILED</option>
+        <option value="ONLINE">ONLINE</option>
+        <option value="OFFLINE">OFFLINE</option>
+      </select>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-logs">Refresh</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Device ID</th>
+            <th>IP Address</th>
+            <th>Connection Type</th>
+            <th>Activity Status</th>
+            <th>Event Description</th>
+          </tr>
+        </thead>
+        <tbody id="logs-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="pagination">
+    <div id="logs-page-info" style="font-size: 12.5px; color: var(--text-secondary);">
+      Page {{ logs_data.page }} of {{ logs_data.total_pages }}
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-logs-prev">Previous</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-logs-next">Next</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INITIAL_LOGS = {{ logs_data | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/logs.js') }}"></script>
+{% endblock %}

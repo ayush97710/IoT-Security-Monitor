@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}SentinelIoT — Security &amp; Network Monitor{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261209c') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon" style="padding: 4px; background: #0f1b33; border: 1px solid rgba(56, 189, 248, 0.35);">
+          <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="SentinelIoT" style="width: 100%; height: 100%; display: block;" />
+        </div>
+        <div>
+          <div class="brand-title">SentinelIoT</div>
+          <div class="brand-subtitle">Security &amp; Network Monitor</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">Operations</div>
+        <a href="{{ url_for('dashboard_page') }}" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+          <span>Dashboard</span>
+        </a>
+        <a href="{{ url_for('devices_page') }}" class="nav-link {% if active_page == 'devices' %}active{% endif %}">
+          <span>Device Management</span>
+        </a>
+        <a href="{{ url_for('monitoring_page') }}" class="nav-link {% if active_page == 'monitoring' %}active{% endif %}">
+          <span>Network Monitoring</span>
+        </a>
+
+        <div class="nav-section-label">Threat &amp; Forensics</div>
+        <a href="{{ url_for('alerts_page') }}" class="nav-link {% if active_page == 'alerts' %}active{% endif %}">
+          <span>Security Alerts</span>
+          <span class="nav-badge" id="nav-open-alerts" style="display: none;">0</span>
+        </a>
+        <a href="{{ url_for('logs_page') }}" class="nav-link {% if active_page == 'logs' %}active{% endif %}">
+          <span>Network Logs</span>
+        </a>
+
+        <div class="nav-section-label">System</div>
+        <a href="{{ url_for('settings_page') }}" class="nav-link {% if active_page == 'settings' %}active{% endif %}">
+          <span>Settings &amp; About</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div style="margin-bottom: 10px;">
+          <label for="global-scope-select" style="display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted); margin-bottom:4px;">Monitoring Scope</label>
+          <select id="global-scope-select" style="width:100%; font-size:12px; padding:6px 8px;">
+            <option value="ALL" {% if monitoring_scope == 'ALL' %}selected{% endif %}>Hybrid (Real + Virtual)</option>
+            <option value="REAL_ONLY" {% if monitoring_scope == 'REAL_ONLY' %}selected{% endif %}>Real Devices Only</option>
+            <option value="VIRTUAL_ONLY" {% if monitoring_scope == 'VIRTUAL_ONLY' %}selected{% endif %}>Virtual Devices Only</option>
+          </select>
+        </div>
+        {% if monitoring_scope == 'REAL_ONLY' %}
+          <div id="sidebar-real-pill" class="sim-pill {% if real_status and real_status.running %}running{% else %}stopped{% endif %}">
+            <span id="sidebar-real-text">
+              <span class="dot {% if real_status and real_status.running %}dot-green{% else %}dot-gray{% endif %}"></span>
+              {% if real_status and real_status.running %}REAL MONITOR ACTIVE{% else %}REAL MONITOR STOPPED{% endif %}
+            </span>
+          </div>
+          <div id="sidebar-real-meta" style="margin-top: 8px; color: var(--text-muted); font-size: 11.5px;">
+            {% if real_status %}Devices: {{ real_status.real_device_count }} | Cycles: {{ real_status.cycles_completed }}{% endif %}
+          </div>
+        {% else %}
+          <div id="sidebar-sim-pill" class="sim-pill {% if sim_status and sim_status.running %}running{% else %}stopped{% endif %}">
+            <span id="sidebar-sim-text">
+              <span class="dot {% if sim_status and sim_status.running %}dot-green{% else %}dot-gray{% endif %}"></span>
+              {% if sim_status and sim_status.running %}SIMULATOR RUNNING{% else %}SIMULATOR STOPPED{% endif %}
+            </span>
+          </div>
+          <div id="sidebar-sim-mode" style="margin-top: 8px; color: var(--text-muted); font-size: 11.5px;">
+            {% if sim_status %}Mode: {{ sim_status.mode }} | Ticks: {{ sim_status.ticks_completed }}{% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <button type="button" class="mobile-menu-btn" id="mobile-menu-btn">Menu</button>
+          <div class="topbar-title-group">
+            <h1>{% block page_title %}IoT Security Dashboard{% endblock %}</h1>
+            <div class="topbar-subtitle">{% block page_subtitle %}Software-Based Virtual IoT Telemetry &amp; Anomaly Detection{% endblock %}</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="badge badge-info mono" id="live-system-clock">--:--:--</span>
+          {% block topbar_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div class="sim-banner" id="global-scope-banner">
+          {% if monitoring_scope == 'REAL_ONLY' %}
+            <span>
+              <strong style="color: var(--status-green);">REAL-ONLY MONITORING MODE:</strong>
+              Only physical/LAN devices (<span class="mono">REAL</span>) and live hardware telemetry (<span class="mono">/api/ingest</span>) are shown and analyzed. Virtual demo devices are hidden.
+            </span>
+            <span class="badge badge-online">Real Only</span>
+          {% elif monitoring_scope == 'VIRTUAL_ONLY' %}
+            <span>
+              <strong style="color: var(--accent-blue);">VIRTUAL-ONLY SIMULATION MODE:</strong>
+              Only simulated virtual IoT devices (<span class="mono">SIM</span>) are shown and analyzed.
+            </span>
+            <span class="badge badge-simulated">Virtual Only</span>
+          {% else %}
+            <span>
+              <strong style="color: var(--accent-blue);">HYBRID MONITORING MODE:</strong>
+              Devices tagged <span class="mono">SIM</span> use virtual telemetry; devices tagged <span class="mono">REAL</span> are monitored via live ICMP ping, TCP port probes, socket checks, and <span class="mono">/api/ingest</span>.
+            </span>
+            <span class="badge badge-simulated">Real + Virtual</span>
+          {% endif %}
+        </div>
+
+        <div id="global-threat-banner" class="threat-banner hidden">
+          <span id="global-threat-text">Suspicious network behavior detected.</span>
+          <a href="{{ url_for('alerts_page') }}" class="btn btn-sm btn-danger">Inspect Alerts</a>
+        </div>
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <script src="{{ url_for('static', filename='js/app.js', v='20261209d') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

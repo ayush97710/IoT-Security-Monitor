@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ device.device_name }} — SentinelIoT{% endblock %}
+{% block page_title %}Device Details: {{ device.device_name }}{% endblock %}
+{% block page_subtitle %}ID: {{ device.device_id }} • IP: {{ device.ip_address }} • Type: {{ device.device_type }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('devices_page') }}" class="btn btn-secondary btn-sm">Back to Devices</a>
+  {% if not device.is_simulated %}
+    <button type="button" class="btn btn-success btn-sm" id="btn-probe-real-host">Probe Real Host Now</button>
+  {% endif %}
+  <button type="button" class="btn btn-outline-blue btn-sm" id="btn-scan-device">Run Security Scan</button>
+  <button type="button" class="btn btn-warning btn-sm" id="btn-device-burst">Simulate Anomaly Burst</button>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid kpi-grid-4">
+  <div class="kpi-card accent-blue">
+    <div class="kpi-label">Device Status</div>
+    <div style="margin-top: 4px;" id="detail-status-badge">{{ device.status }}</div>
+    <div class="kpi-meta">Last seen: <span class="mono" id="detail-last-seen">{{ device.last_seen }}</span></div>
+  </div>
+  <div class="kpi-card accent-orange">
+    <div class="kpi-label">Security State</div>
+    <div style="margin-top: 4px;" id="detail-security-badge">{{ device.security_status }}</div>
+    <div class="kpi-meta">{% if device.is_simulated %}Virtual Simulated Device{% else %}Real Physical / LAN Device{% endif %}</div>
+  </div>
+  <div class="kpi-card accent-green">
+    <div class="kpi-label">Connection Frequency</div>
+    <div class="kpi-value" id="detail-conn-freq">{{ "%.1f"|format(device.connection_frequency) }}</div>
+    <div class="kpi-meta">Connections / min</div>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-label">Device Alerts</div>
+    <div class="kpi-value" id="detail-alert-count">{{ alerts | length }}</div>
+    <div class="kpi-meta">Total alerts recorded</div>
+  </div>
+</section>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Historical Connection Frequency &amp; Anomaly Score</div>
+      <div class="card-subtitle">Time-series metrics captured in <span class="mono">device_metrics</span></div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="chart-box">
+      <canvas id="deviceMetricsChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<section class="grid-equal">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Device Security Alerts</div>
+        <div class="card-subtitle">Alerts specific to {{ device.device_id }}</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Alert Type</th>
+            <th>Severity</th>
+            <th>Status</th>
+            <th>Time</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="detail-alerts-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Recent Activity History</div>
+        <div class="card-subtitle">Latest 25 connection events</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Protocol</th>
+            <th>Status</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody id="detail-logs-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.DEVICE_DETAIL_INIT = {
+    device: {{ device | tojson }},
+    logs: {{ logs | tojson }},
+    alerts: {{ alerts | tojson }},
+    metrics: {{ metrics | tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/device_details.js') }}"></script>
+{% endblock %}

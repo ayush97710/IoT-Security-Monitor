@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Device Management — SentinelIoT{% endblock %}
+{% block page_title %}Device Management{% endblock %}
+{% block page_subtitle %}Register, discover real Wi-Fi/LAN devices, edit, and manage IoT endpoints{% endblock %}
+
+{% block topbar_actions %}
+  <button type="button" class="btn btn-success btn-sm" id="btn-scan-lan">Scan Real Wi-Fi / LAN</button>
+  <button type="button" class="btn btn-primary btn-sm" id="btn-open-register">+ Register Device</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Registered IoT Devices</div>
+      <div class="card-subtitle">All registered devices and real-time online/offline &amp; security states</div>
+    </div>
+    <span class="badge badge-info" id="device-count-badge">{{ devices | length }} devices</span>
+  </div>
+  <div class="card-body">
+    <div class="toolbar">
+      <input type="text" id="filter-device-search" placeholder="Search ID, name, IP, type..." style="min-width: 240px;" />
+      <select id="filter-device-status">
+        <option value="">All Statuses</option>
+        <option value="ONLINE">ONLINE</option>
+        <option value="OFFLINE">OFFLINE</option>
+      </select>
+      <select id="filter-device-security">
+        <option value="">All Security States</option>
+        <option value="NORMAL">NORMAL</option>
+        <option value="WARNING">WARNING</option>
+        <option value="SUSPICIOUS">SUSPICIOUS</option>
+      </select>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-devices">Refresh</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Device ID</th>
+            <th>Device Name</th>
+            <th>IP Address</th>
+            <th>Device Type</th>
+            <th>Status</th>
+            <th>Security</th>
+            <th>Freq / min</th>
+            <th>Last Seen</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="devices-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Register / Edit Device Modal -->
+<div class="modal-backdrop" id="device-modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="device-modal-title">
+    <div class="modal-header">
+      <h3 id="device-modal-title" style="font-size: 16px;">Register New Virtual IoT Device</h3>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-close-modal">Close</button>
+    </div>
+    <form id="device-form" novalidate>
+      <div class="modal-body">
+        <input type="hidden" id="form-mode" value="create" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="input-device-id">Device ID *</label>
+            <input type="text" id="input-device-id" placeholder="e.g. SIM-CAM-007" required />
+          </div>
+          <div class="form-group">
+            <label for="input-device-name">Device Name *</label>
+            <input type="text" id="input-device-name" placeholder="e.g. Virtual Warehouse Camera" required />
+          </div>
+          <div class="form-group">
+            <label for="input-ip-address">IP Address *</label>
+            <input type="text" id="input-ip-address" placeholder="e.g. 192.168.10.45" required />
+          </div>
+          <div class="form-group">
+            <label for="input-device-type">Device Type *</label>
+            <select id="input-device-type" required>
+              {% for dtype in device_types %}
+                <option value="{{ dtype }}">{{ dtype }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="input-device-status">Initial Status</label>
+            <select id="input-device-status">
+              <option value="ONLINE">ONLINE</option>
+              <option value="OFFLINE">OFFLINE</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="input-device-source">Device Source</label>
+            <select id="input-device-source">
+              <option value="0">REAL (Physical / LAN Device)</option>
+              <option value="1">SIMULATED (Virtual Test Device)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-error" id="device-form-error" style="display:none;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-modal">Cancel</button>
+        <button type="submit" class="btn" id="btn-save-device">Save Device</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Real LAN / Wi-Fi Discovery Modal -->
+<div class="modal-backdrop" id="lan-modal-backdrop">
+  <div class="modal" style="max-width: 760px;" role="dialog" aria-modal="true" aria-labelledby="lan-modal-title">
+    <div class="modal-header">
+      <div>
+        <h3 id="lan-modal-title" style="font-size: 16px;">Real Wi-Fi / LAN Device Discovery</h3>
+        <div id="lan-scan-summary" style="font-size: 12px; color: var(--text-secondary);">Scanning local subnet via ARP &amp; ICMP ping...</div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-close-lan-modal">Close</button>
+    </div>
+    <div class="modal-body" style="max-height: 440px; overflow-y: auto;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>IP Address</th>
+              <th>MAC Address</th>
+              <th>Hostname</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="lan-discovered-body">
+            <tr><td colspan="4" class="empty-state">Click "Scan Real Wi-Fi / LAN" to discover active devices on your network.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-blue btn-sm" id="btn-rescan-lan">Re-scan Subnet</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-done-lan-modal">Done</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INITIAL_DEVICES = {{ devices | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/devices.js') }}"></script>
+{% endblock %}
