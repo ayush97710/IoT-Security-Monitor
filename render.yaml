@@ -8,3 +8,9 @@ services:
     envVars:
       - key: DEFAULT_SCOPE
         value: ALL
+      - key: IOT_SESSION_ISOLATION
+        value: "1"
+      - key: SEED_NEW_SESSIONS
+        value: "true"
+      - key: IOT_SECRET_KEY
+        generateValue: true

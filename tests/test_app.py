@@ -393,3 +393,43 @@ def test_auto_discover_and_register_real_devices(client, monkeypatch):
     assert data["added"][0]["device_id"] == "REAL-192-168-31-123"
     assert data["added"][0]["is_simulated"] == 0
     assert data["added"][0]["device_type"] == "ESP32 / Microcontroller"
+
+
+def test_session_isolation_between_visitors(tmp_path):
+    default_db = str(tmp_path / "default.db")
+    sessions_dir = str(tmp_path / "sessions")
+    app = create_app(
+        db_path=default_db,
+        auto_seed=True,
+        session_isolation=True,
+        sessions_dir=sessions_dir,
+    )
+    app.config["TESTING"] = True
+
+    try:
+        with app.test_client() as visitor_a, app.test_client() as visitor_b:
+            res_a = visitor_a.post(
+                "/api/devices",
+                json={
+                    "device_id": "USERA-CAM-01",
+                    "device_name": "Visitor A Private Cam",
+                    "ip_address": "192.168.50.10",
+                    "device_type": "Smart Camera",
+                    "status": "ONLINE",
+                    "is_simulated": 0,
+                },
+            )
+            assert res_a.status_code == 201
+
+            list_a = visitor_a.get("/api/devices").get_json()["devices"]
+            assert any(d["device_id"] == "USERA-CAM-01" for d in list_a)
+
+            list_b = visitor_b.get("/api/devices").get_json()["devices"]
+            assert not any(d["device_id"] == "USERA-CAM-01" for d in list_b)
+
+            # Health endpoint must stay stateless and not require/leak visitor devices
+            health = visitor_b.get("/api/health")
+            assert health.status_code == 200
+            assert health.get_json()["session_isolation"] is True
+    finally:
+        app.extensions["workspaces"].stop_all()

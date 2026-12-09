@@ -6,6 +6,7 @@ __pycache__/
 database/*.db
 database/*.db-wal
 database/*.db-shm
+database/sessions/
 *.log
 .DS_Store
 Thumbs.db
